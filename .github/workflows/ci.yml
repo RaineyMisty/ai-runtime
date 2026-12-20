@@ -4,28 +4,60 @@ permissions:
   contents: read
 jobs:
   build:
+    name: build (${{ matrix.label }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {cc: gcc-14, cxx: g++-14, preset: release, flags: ""}
-          - {cc: clang-18, cxx: clang++-18, preset: debug, flags: "-stdlib=libc++ -fexperimental-library -fsanitize=address,undefined -fno-omit-frame-pointer"}
-          - {cc: gcc-14, cxx: g++-14, preset: debug, flags: "-fsanitize=thread -fno-omit-frame-pointer"}
+          - label: GCC 14 Release
+            cc: gcc-14
+            cxx: g++-14
+            packages: g++-14
+            preset: release
+            flags: ""
+          # Keep libc++ coverage separate. On Noble, ASan sees operator new in
+          # libc++ and free in libc++abi when destroying std::runtime_error.
+          - label: Clang 18 libc++ Debug
+            cc: clang-18
+            cxx: clang++-18
+            packages: clang-18 libc++-18-dev libc++abi-18-dev
+            preset: debug
+            flags: -stdlib=libc++ -fexperimental-library
+          # Clang 19 meets libstdc++ 14's concepts requirement for std::expected.
+          - label: Clang 19 libstdc++ ASan + UBSan
+            cc: clang-19
+            cxx: clang++-19
+            packages: clang-19 libclang-rt-19-dev g++-14
+            preset: debug
+            flags: -stdlib=libstdc++ --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/14 -fsanitize=address,undefined -fno-omit-frame-pointer
+          - label: GCC 14 TSan
+            cc: gcc-14
+            cxx: g++-14
+            packages: g++-14
+            preset: debug
+            flags: -fsanitize=thread -fno-omit-frame-pointer
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: sudo apt-get update && sudo apt-get install -y g++-14 clang-18 libc++-18-dev libc++abi-18-dev ninja-build libssl-dev
-      - run: |
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y ${{ matrix.packages }} ninja-build libssl-dev
+      - name: Configure and build
+        run: |
           cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
           cmake --build --preset ${{ matrix.preset }} -j2
-          ctest --preset ${{ matrix.preset }}
+      - name: Run CTest
+        run: ctest --preset ${{ matrix.preset }} --output-on-failure --no-tests=error
+      - name: Verify installation and downstream consumer
+        run: |
           cmake --install build/${{ matrix.preset }} --prefix "$PWD/dist"
           cmake -S examples/embed -B build/consumer -G Ninja -DCMAKE_PREFIX_PATH="$PWD/dist" -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
           cmake --build build/consumer
           build/consumer/consumer
+      - name: Check baselines and standalone core
+        run: |
           python3 benchmarks/summarize.py
           ! grep -ER 'sqlite3|httplib|json.hpp|cuda' src/core.cpp src/math.cpp include/runtime
       - if: matrix.preset == 'release'
