@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "mode": "simulation",
+  "clock": {"source":"simulator","scale":6,"seed":42},
+  "profiles": [
+    {"name":"S","count":12,"mean_sim_seconds":60},
+    {"name":"A","count":68,"mean_sim_seconds":600},
+    {"name":"B","count":320,"mean_sim_seconds":3600},
+    {"name":"C","count":1100,"mean_sim_seconds":21600},
+    {"name":"D","count":2500,"mean_sim_seconds":86400},
+    {"name":"E","count":6000,"mean_sim_seconds":259200}
+  ],
+  "activation":{"mode":"independent_rate","timer_tick_sim_ms":1000,"mailbox_limit":64,"overflow":"defer_or_reject"},
+  "scheduler":{
+    "max_ready":2048,"max_inflight_per_agent":1,"max_model_attempts":2,
+    "reserved_pct":{"interactive":20,"emergency":10},
+    "background_weights":{"base":20,"office":25,"situation":30,"self":25},
+    "controller":{"target_pct":65,"high_pct":85,"low_pct":55,"sample_real_seconds":10,"window_real_seconds":60,"cut_pct":20,"recover_pct":2,"high_windows":3,"low_windows":6},
+    "deadline_real_ms":{"interactive":8000,"background":60000,"research":180000}
+  },
+  "routing":{"agent_target_per_mille":{"L1":989,"L2":10,"L3":1},"max_upgrades":1},
+  "models":{
+    "L1":{"provider":"mock","model":"small","slots":8,"max_input":512,"max_output":96,"temperature":0.2},
+    "L2":{"provider":"mock","model":"medium","slots":2,"max_input":2048,"max_output":384,"temperature":0.3},
+    "L3":{"provider":"mock","model":"frontier","slots":1,"max_input":4096,"max_output":1024,"temperature":0.2}
+  },
+  "mock":{"mean_service_ms":2000,"service_cv":1,"distribution":"lognormal"},
+  "billing":{"allow_paid":false,"daily_micro_usd":{"agent":0,"task":0},"cloud_allowed_hosts":[]},
+  "storage":{"driver":"sqlite","path":"/var/lib/runtime/runtime.db"},
+  "interface":{"listen":"0.0.0.0:8080","admin":"127.0.0.1:9090","credential_file":"/run/secrets/runtime_client"}
+}

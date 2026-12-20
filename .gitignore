@@ -1,0 +1,8 @@
+.tools/
+.deps/
+build*/
+*.db*
+*.lock
+__pycache__/
+*.secret
+dist/

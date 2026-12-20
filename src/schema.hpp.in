@@ -1,0 +1,2 @@
+#pragma once
+constexpr auto config_schema=R"SCHEMA(@CONFIG_SCHEMA@)SCHEMA";

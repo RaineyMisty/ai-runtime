@@ -1,0 +1,32 @@
+services:
+  runtime:
+    build: .
+    image: ai-runtime:0.1.0
+    read_only: true
+    cpus: 4
+    mem_limit: 8g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:8080:8080"]
+    stop_grace_period: 40s
+    volumes:
+      - state:/var/lib/runtime
+      - ./configs/runtime.json:/etc/runtime/runtime.json:ro
+      - ./examples/demo.secret.json:/run/secrets/runtime_client:ro
+    networks: [private]
+  example:
+    image: node:24-bookworm-slim
+    depends_on:
+      runtime:
+        condition: service_healthy
+    working_dir: /client
+    volumes:
+      - ./examples:/client/examples:ro
+      - ./sdk/typescript:/client/sdk/typescript:ro
+    command: ["node","examples/demo.mjs","http://runtime:8080"]
+    networks: [private]
+networks:
+  private:
+    internal: true
+volumes:
+  state: {}

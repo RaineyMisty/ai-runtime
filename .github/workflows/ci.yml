@@ -1,0 +1,54 @@
+name: Runtime
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {cc: gcc-14, cxx: g++-14, preset: release, flags: ""}
+          - {cc: clang-18, cxx: clang++-18, preset: debug, flags: "-stdlib=libc++ -fsanitize=address,undefined -fno-omit-frame-pointer"}
+          - {cc: gcc-14, cxx: g++-14, preset: debug, flags: "-fsanitize=thread -fno-omit-frame-pointer"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y g++-14 clang-18 libc++-18-dev libc++abi-18-dev ninja-build libssl-dev
+      - run: |
+          cmake --preset ${{ matrix.preset }} -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
+          cmake --build --preset ${{ matrix.preset }} -j2
+          ctest --preset ${{ matrix.preset }}
+          cmake --install build/${{ matrix.preset }} --prefix "$PWD/dist"
+          cmake -S examples/embed -B build/consumer -G Ninja -DCMAKE_PREFIX_PATH="$PWD/dist" -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
+          cmake --build build/consumer
+          build/consumer/consumer
+          python3 benchmarks/summarize.py
+          ! grep -ER 'sqlite3|httplib|json.hpp|cuda' src/core.cpp include/runtime
+      - if: matrix.preset == 'release'
+        run: |
+          tar -czf runtime-linux-x64.tar.gz -C dist .
+          sha256sum runtime-linux-x64.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: matrix.preset == 'release'
+        with:
+          name: runtime-linux-x64
+          path: |
+            runtime-linux-x64.tar.gz
+            SHA256SUMS
+  container:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker compose up -d --build --wait runtime
+          docker compose run --rm example
+          docker compose restart runtime
+          docker compose up -d --wait runtime
+          docker compose run --rm example
+      - if: always()
+        run: docker compose logs runtime && docker compose down -v
+

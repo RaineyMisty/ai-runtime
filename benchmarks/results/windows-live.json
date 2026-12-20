@@ -1,0 +1,42 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "registered": 10000,
+  "registration_s": 9.234000000011292,
+  "sample_s": 60.10899999999674,
+  "contexts": 173,
+  "acks": 166,
+  "at_stop": [
+    {
+      "n": 1,
+      "state": "Queued"
+    },
+    {
+      "n": 7,
+      "state": "Running"
+    },
+    {
+      "n": 166,
+      "state": "accepted"
+    }
+  ],
+  "metrics": [
+    "runtime_selection_p99_us 105.7",
+    "runtime_selection_samples 173",
+    "runtime_candidates_total 177",
+    "runtime_deferred_total 0",
+    "runtime_merged_total 3",
+    "runtime_dispatch_total 173",
+    "runtime_invalidations_total 0",
+    "runtime_throttled_total 0",
+    "runtime_interactive_max_wait_ms 0",
+    "runtime_running{tier=\"L1\"} 7",
+    "runtime_admission_ratio{tier=\"L1\"} 1",
+    "runtime_circuit_open{tier=\"L1\"} 0",
+    "runtime_running{tier=\"L2\"} 0",
+    "runtime_admission_ratio{tier=\"L2\"} 1",
+    "runtime_circuit_open{tier=\"L2\"} 0",
+    "runtime_running{tier=\"L3\"} 0",
+    "runtime_admission_ratio{tier=\"L3\"} 1",
+    "runtime_circuit_open{tier=\"L3\"} 0"
+  ]
+}

@@ -1,0 +1,9 @@
+.git
+.tools
+.deps
+build*
+dist
+*.db*
+**/*.secret
+**/*.secret.json
+benchmarks/results
