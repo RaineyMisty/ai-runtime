@@ -10,7 +10,7 @@ prefix = pathlib.Path(sys.argv[1]).resolve()
 demo = prefix / "share/runtime"
 server = prefix / "bin/runtimed.exe"
 control = prefix / "bin/runtimectl.exe"
-config = demo / "configs/demo.json"
+config = demo / "configs/v2.json"
 settings = json.loads(config.read_text())
 
 
@@ -20,7 +20,7 @@ def free_port():
         return "127.0.0.1:" + str(sock.getsockname()[1])
 
 
-assert not (demo / "demo.db").exists(), "use a fresh extraction"
+assert not (demo / "runtime-v2.db").exists(), "use a fresh extraction"
 settings["interface"].update(listen=free_port(), admin=free_port())
 path = demo / "smoke.json"
 path.write_text(json.dumps(settings))
@@ -41,7 +41,7 @@ for _ in range(2):
             ["node", "examples/demo.mjs", url], cwd=demo, timeout=30).splitlines()))
         print(receipts[-1])
         diag = json.loads(subprocess.check_output([control, "diagnose", path], cwd=demo))
-        assert diag["states"] == [{"n": 2, "state": "accepted"}]
+        assert sum(r["n"] for r in diag["states"] if r["state"]=="Completed")>=2
     finally:
         proc.kill()
         proc.wait()

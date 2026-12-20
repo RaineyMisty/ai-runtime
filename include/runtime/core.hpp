@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <chrono>
+#include <compare>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -57,6 +58,7 @@ class Activation {
     void update(std::size_t i, double weight);
     double rate() const;
     double until() const;
+    std::size_t draw();
     ClockState checkpoint() const {
         return state;
     }

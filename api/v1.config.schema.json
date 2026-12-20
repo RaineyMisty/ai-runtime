@@ -1,0 +1,567 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "enum": [
+        1
+      ]
+    },
+    "mode": {
+      "enum": [
+        "simulation",
+        "live"
+      ]
+    },
+    "clock": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "enum": [
+            "simulator"
+          ]
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "source",
+        "scale",
+        "seed"
+      ],
+      "additionalProperties": false
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "mean_sim_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          }
+        },
+        "required": [
+          "name",
+          "count",
+          "mean_sim_seconds"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 128
+    },
+    "activation": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "independent_rate",
+            "fixed_density",
+            "shuffle_epoch"
+          ]
+        },
+        "timer_tick_sim_ms": {
+          "enum": [
+            1000
+          ]
+        },
+        "mailbox_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "overflow": {
+          "enum": [
+            "defer_or_reject"
+          ]
+        },
+        "max_hops": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "mode",
+        "timer_tick_sim_ms",
+        "mailbox_limit",
+        "overflow"
+      ],
+      "additionalProperties": false
+    },
+    "scheduler": {
+      "type": "object",
+      "properties": {
+        "max_ready": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "max_inflight_per_agent": {
+          "enum": [
+            1
+          ]
+        },
+        "max_model_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "reserved_pct": {
+          "type": "object",
+          "properties": {
+            "interactive": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "emergency": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            }
+          },
+          "required": [
+            "interactive",
+            "emergency"
+          ],
+          "additionalProperties": false
+        },
+        "background_weights": {
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "office": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "situation": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "self": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            }
+          },
+          "required": [
+            "base",
+            "office",
+            "situation",
+            "self"
+          ],
+          "additionalProperties": false
+        },
+        "rate_limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["instance_rps", "namespace_rps", "tier_rps", "namespace_tokens_per_minute"],
+          "properties": {
+            "instance_rps": {"type": "integer", "minimum": 1, "maximum": 1000000},
+            "namespace_rps": {"type": "integer", "minimum": 1, "maximum": 1000000},
+            "tier_rps": {"type": "integer", "minimum": 1, "maximum": 1000000},
+            "namespace_tokens_per_minute": {"type": "integer", "minimum": 1, "maximum": 1000000000}
+          }
+        },
+        "controller": {
+          "type": "object",
+          "properties": {
+            "target_pct": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "high_pct": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "low_pct": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "sample_real_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600
+            },
+            "window_real_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            },
+            "cut_pct": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "recover_pct": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            },
+            "high_windows": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "low_windows": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "target_pct",
+            "high_pct",
+            "low_pct",
+            "sample_real_seconds",
+            "window_real_seconds",
+            "cut_pct",
+            "recover_pct",
+            "high_windows",
+            "low_windows"
+          ],
+          "additionalProperties": false
+        },
+        "deadline_real_ms": {
+          "type": "object",
+          "properties": {
+            "interactive": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000000
+            },
+            "background": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000000
+            },
+            "research": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000000
+            }
+          },
+          "required": [
+            "interactive",
+            "background",
+            "research"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "max_ready",
+        "max_inflight_per_agent",
+        "max_model_attempts",
+        "reserved_pct",
+        "background_weights",
+        "controller",
+        "deadline_real_ms"
+      ],
+      "additionalProperties": false
+    },
+    "routing": {
+      "type": "object",
+      "properties": {
+        "agent_target_per_mille": {
+          "type": "object",
+          "properties": {
+            "L1": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "L2": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "L3": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          },
+          "required": [
+            "L1",
+            "L2",
+            "L3"
+          ],
+          "additionalProperties": false
+        },
+        "max_upgrades": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "agent_target_per_mille",
+        "max_upgrades"
+      ],
+      "additionalProperties": false
+    },
+    "models": {
+      "type": "object",
+      "properties": {
+        "L1": {
+          "$ref": "#/$defs/model"
+        },
+        "L2": {
+          "$ref": "#/$defs/model"
+        },
+        "L3": {
+          "$ref": "#/$defs/model"
+        }
+      },
+      "required": [
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "additionalProperties": false
+    },
+    "mock": {
+      "type": "object",
+      "properties": {
+        "mean_service_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "service_cv": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "distribution": {
+          "enum": [
+            "lognormal"
+          ]
+        },
+        "fault": {
+          "enum": [
+            "invalid",
+            "timeout",
+            "429",
+            "once",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "mean_service_ms",
+        "service_cv",
+        "distribution"
+      ],
+      "additionalProperties": false
+    },
+    "billing": {
+      "type": "object",
+      "properties": {
+        "allow_paid": {
+          "type": "boolean"
+        },
+        "daily_micro_usd": {
+          "type": "object",
+          "properties": {
+            "agent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000000
+            },
+            "task": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000000
+            }
+          },
+          "required": [
+            "agent",
+            "task"
+          ],
+          "additionalProperties": false
+        },
+        "cloud_allowed_hosts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 0,
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "allow_paid",
+        "daily_micro_usd",
+        "cloud_allowed_hosts"
+      ],
+      "additionalProperties": false
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "enum": [
+            "sqlite"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "driver",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "interface": {
+      "type": "object",
+      "properties": {
+        "listen": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "admin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "credential_file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "listen",
+        "admin",
+        "credential_file"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode",
+    "clock",
+    "profiles",
+    "activation",
+    "scheduler",
+    "routing",
+    "models",
+    "mock",
+    "billing",
+    "storage",
+    "interface"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "model": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "enum": [
+            "mock",
+            "local",
+            "cloud",
+            "gpu"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "slots": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "max_input": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "max_output": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "credential_file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "flat_micro_usd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "slots",
+        "max_input",
+        "max_output",
+        "temperature"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

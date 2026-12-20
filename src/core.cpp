@@ -88,6 +88,20 @@ double Activation::rate() const {
 double Activation::until() const {
     return rate() ? state.hazard / rate() : std::numeric_limits<double>::infinity();
 }
+std::size_t Activation::draw() {
+    const auto total = active.total();
+    if (!(total > 0))
+        throw std::invalid_argument("empty sampler");
+    auto index = active.pick(std::min(std::nextafter(total, 0.), state.stream.uniform() * total));
+    if (mode == Density::shuffle) {
+        active.set(index, 0);
+        if (active.total() <= 0)
+            for (std::size_t k = 0; k < weights.size(); ++k)
+                active.set(k, weights[k]);
+    }
+    ++state.draws;
+    return index;
+}
 void Activation::advance(double seconds, const std::function<void(double, std::size_t)> &emit) {
     if (seconds < 0 || !std::isfinite(seconds))
         throw std::invalid_argument("elapsed");
@@ -101,16 +115,8 @@ void Activation::advance(double seconds, const std::function<void(double, std::s
         }
         seconds -= wait;
         offset += wait;
-        const auto total = active.total();
-        auto i = active.pick(std::min(std::nextafter(total, 0.), state.stream.uniform() * total));
-        if (mode == Density::shuffle) {
-            active.set(i, 0);
-            if (active.total() <= 0)
-                for (std::size_t k = 0; k < weights.size(); ++k)
-                    active.set(k, weights[k]);
-        }
+        auto i = draw();
         state.hazard = state.stream.exponential();
-        ++state.draws;
         emit(offset, i);
     }
 }

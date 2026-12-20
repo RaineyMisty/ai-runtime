@@ -23,6 +23,12 @@ inline const std::array<string, 6> names{"interactive", "emergency", "base",
 inline string level(int t) {
     return "L" + std::to_string(t + 1);
 }
+inline const std::array<string, 6> classes{"interactive", "emergency", "standard",
+                                           "bulk",        "deferred",  "idle"};
+inline bool modern(const J &cfg) {
+    return cfg.at("schema_version") == 2;
+}
+void validate_skill(const J &);
 string read_file(const string &path);
 J config(const string &path);
 Shares shares(const J &cfg);
@@ -46,6 +52,5 @@ struct Completion {
     J action, usage;
     bool uncertain = false;
 };
-Completion infer(const Inference &job, std::stop_token stop);
 void probe(const J &cfg);
 } // namespace rt

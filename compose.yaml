@@ -1,7 +1,7 @@
 services:
   runtime:
     build: .
-    image: ai-runtime:0.1.0
+    image: ai-runtime:0.2.0
     read_only: true
     cpus: 4
     mem_limit: 8g
@@ -11,7 +11,7 @@ services:
     stop_grace_period: 40s
     volumes:
       - state:/var/lib/runtime
-      - ./configs/runtime.json:/etc/runtime/runtime.json:ro
+      - ./configs/container.json:/etc/runtime/runtime.json:ro
       - ./examples/demo.secret.json:/run/secrets/runtime_client:ro
     networks: [private]
   example:

@@ -1,0 +1,92 @@
+Windows x64 / LLVM MinGW 20.1.0 / release
+1: kernel ok, AgentControlBlock bytes=40
+1/4 Test #1: kernel ...........................   Passed    1.56 sec
+2: test_A01_A15 (__main__.Protocol.test_A01_A15) ... ok
+2: test_A04 (__main__.Protocol.test_A04) ... ok
+2: test_A05 (__main__.Protocol.test_A05) ... ok
+2: test_A07 (__main__.Protocol.test_A07) ... ok
+2: test_A08 (__main__.Protocol.test_A08) ... ok
+2: test_A09 (__main__.Protocol.test_A09) ... ok
+2: test_A10 (__main__.Protocol.test_A10) ... ok
+2: test_A11 (__main__.Protocol.test_A11) ... ok
+2: test_A12 (__main__.Protocol.test_A12) ... ok
+2: test_A13 (__main__.Protocol.test_A13) ... ok
+2: test_A14 (__main__.Protocol.test_A14) ... ok
+2: test_atomic_limits (__main__.Protocol.test_atomic_limits) ... ok
+2: test_cancel_merge_and_validation (__main__.Protocol.test_cancel_merge_and_validation) ... ok
+2: test_distinct_agents_burst (__main__.Protocol.test_distinct_agents_burst) ... ok
+2: test_local_http (__main__.Protocol.test_local_http) ... 127.0.0.1 - - [20/Dec/2026 15:24:45] "POST /v1/chat/completions HTTP/1.1" 200 -
+2: ok
+2: test_sdk_restart_and_bench (__main__.Protocol.test_sdk_restart_and_bench) ... ok
+2: Ran 16 tests in 18.863s
+2: OK
+2/4 Test #2: protocol .........................   Passed   19.17 sec
+3: test_A01_A02_A05_A14 (__main__.V2.test_A01_A02_A05_A14) ... 10000 registrations with bindings: 1.078s
+3: ok
+3: test_A03_A12_A13_A17 (__main__.V2.test_A03_A12_A13_A17) ... ok
+3: test_A04_A06_A07_A09 (__main__.V2.test_A04_A06_A07_A09) ... ok
+3: test_A08 (__main__.V2.test_A08) ... ok
+3: test_A10 (__main__.V2.test_A10) ... ok
+3: test_A11_A16 (__main__.V2.test_A11_A16) ... ok
+3: test_A15 (__main__.V2.test_A15) ... ok
+3: test_A18_A19 (__main__.V2.test_A18_A19) ... ok
+3: test_batch_cancel_restart (__main__.V2.test_batch_cancel_restart) ... ok
+3: test_membership_revision_and_cost_cap (__main__.V2.test_membership_revision_and_cost_cap) ... ok
+3: test_model_tokenizer (__main__.V2.test_model_tokenizer) ... ok
+3: test_realtime (__main__.V2.test_realtime) ... ok
+3: test_v2_http_tokenizer_and_schema (__main__.V2.test_v2_http_tokenizer_and_schema) ... 127.0.0.1 - - [20/Dec/2026 15:25:02] "HEAD /chat HTTP/1.1" 200 -
+3: ok
+3: test_zero_retention_and_unknown (__main__.V2.test_zero_retention_and_unknown) ... ok
+3: Ran 14 tests in 15.141s
+3: OK
+3/4 Test #3: v2 ...............................   Passed   15.50 sec
+4/4 Test #4: replay ...........................   Passed    1.51 sec
+100% tests passed, 0 tests failed out of 4
+Total Test time (real) =  37.76 sec
+
+Windows x64 / LLVM MinGW 20.1.0 / debug
+1: kernel ok, AgentControlBlock bytes=40
+1/4 Test #1: kernel ...........................   Passed    3.69 sec
+2: test_A01_A15 (__main__.Protocol.test_A01_A15) ... ok
+2: test_A04 (__main__.Protocol.test_A04) ... ok
+2: test_A05 (__main__.Protocol.test_A05) ... ok
+2: test_A07 (__main__.Protocol.test_A07) ... ok
+2: test_A08 (__main__.Protocol.test_A08) ... ok
+2: test_A09 (__main__.Protocol.test_A09) ... ok
+2: test_A10 (__main__.Protocol.test_A10) ... ok
+2: test_A11 (__main__.Protocol.test_A11) ... ok
+2: test_A12 (__main__.Protocol.test_A12) ... ok
+2: test_A13 (__main__.Protocol.test_A13) ... ok
+2: test_A14 (__main__.Protocol.test_A14) ... ok
+2: test_atomic_limits (__main__.Protocol.test_atomic_limits) ... ok
+2: test_cancel_merge_and_validation (__main__.Protocol.test_cancel_merge_and_validation) ... ok
+2: test_distinct_agents_burst (__main__.Protocol.test_distinct_agents_burst) ... ok
+2: test_local_http (__main__.Protocol.test_local_http) ... 127.0.0.1 - - [20/Dec/2026 15:24:48] "POST /v1/chat/completions HTTP/1.1" 200 -
+2: ok
+2: test_sdk_restart_and_bench (__main__.Protocol.test_sdk_restart_and_bench) ... ok
+2: Ran 16 tests in 19.349s
+2: OK
+2/4 Test #2: protocol .........................   Passed   19.70 sec
+3: test_A01_A02_A05_A14 (__main__.V2.test_A01_A02_A05_A14) ... 10000 registrations with bindings: 1.609s
+3: ok
+3: test_A03_A12_A13_A17 (__main__.V2.test_A03_A12_A13_A17) ... ok
+3: test_A04_A06_A07_A09 (__main__.V2.test_A04_A06_A07_A09) ... ok
+3: test_A08 (__main__.V2.test_A08) ... ok
+3: test_A10 (__main__.V2.test_A10) ... ok
+3: test_A11_A16 (__main__.V2.test_A11_A16) ... ok
+3: test_A15 (__main__.V2.test_A15) ... ok
+3: test_A18_A19 (__main__.V2.test_A18_A19) ... ok
+3: test_batch_cancel_restart (__main__.V2.test_batch_cancel_restart) ... ok
+3: test_membership_revision_and_cost_cap (__main__.V2.test_membership_revision_and_cost_cap) ... ok
+3: test_model_tokenizer (__main__.V2.test_model_tokenizer) ... ok
+3: test_realtime (__main__.V2.test_realtime) ... ok
+3: test_v2_http_tokenizer_and_schema (__main__.V2.test_v2_http_tokenizer_and_schema) ... 127.0.0.1 - - [20/Dec/2026 15:25:05] "HEAD /chat HTTP/1.1" 200 -
+3: ok
+3: test_zero_retention_and_unknown (__main__.V2.test_zero_retention_and_unknown) ... ok
+3: Ran 14 tests in 15.627s
+3: OK
+3/4 Test #3: v2 ...............................   Passed   15.90 sec
+4/4 Test #4: replay ...........................   Passed    7.82 sec
+100% tests passed, 0 tests failed out of 4
+Total Test time (real) =  47.12 sec
+

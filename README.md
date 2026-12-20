@@ -1,40 +1,61 @@
-# AI Runtime · 0.1.0
+# AI Runtime 0.2.0
 
-独立的 C++23 单实例调度服务。应用拥有主体身份、记忆、授权上下文、读集复核和最终写入。Runtime 负责唤醒、排队、计算准入、模型调用、结果投递和恢复。默认配置全程使用确定性 Mock，无需 GPU、模型权重或云账户。
+面向通用计算主体的 C++23 单实例调度服务。应用可以单独推进激发组、直接提交推理，或把同一份声明式 Skill 绑定给大量主体。应用决定何时计算、如何授权以及如何处理返回值。默认配置只用本地 Mock，关闭云端和付费调用。
 
-当前交付适合在受控网络做集成验收。[验收记录](docs/acceptance.md) 逐项列出已测范围和未完成项。[性能报告](docs/performance.md) 分开列出模拟与运行进程的数据。
+[验收记录](docs/acceptance.md) · [量化报告](docs/performance-v2.md) · [架构审计](docs/architecture-v2.md) · [迁移及运维](docs/migration-v2.md) · [HTTP API](api/openapi.json) · [配置 Schema](api/config.schema.json)
 
-## 本地启动
+## 五分钟运行示例
 
-源码构建需要 CMake 3.25+、Ninja、支持 C++23 和 std::expected 的工具链，Linux 另需 OpenSSL 开发库。开启测试需要 Python 3.10+，运行 TypeScript 示例需要 Node 24+。首次配置下载三个经 SHA-256 校验的依赖，可用预填充的 DEPS 目录离线构建。
+Windows x64 便携包解压后，在包根目录打开 PowerShell。保持服务进程运行。
+
+```powershell
+Set-Location share/runtime
+../../bin/runtimectl.exe validate configs/v2.json
+../../bin/runtimed.exe configs/v2.json
+```
+
+另开一个窗口，从包根目录运行以下命令。示例使用 Node 24+ 直接加载 TypeScript SDK。
+
+```powershell
+Set-Location share/runtime
+node examples/demo.mjs
+```
+
+客户端验证并发布两种 Skill，注册并绑定主体，分页获取激发结果，执行预检与独立推理，最后校验设备检查结果中的嵌套数组和文献评阅的自由文本。Mock 生成符合示例契约的数据，文本模式回显渲染后的输入。可在 300 秒输出缓存期内重启服务并再次运行，验证同一请求的回放。旧结果过期后请用新的示例请求 ID 或新的演示数据库。
+
+## 源码和嵌入式构建
+
+在仓库根目录使用 CMake 3.25+、Ninja、支持 C++23 和 `std::expected` 的工具链。Linux 需 OpenSSL 开发库。测试需要 Python 3.10+ 和 Node 24+。首次配置下载 SQLite、cpp-httplib 和 nlohmann/json 并核对 SHA-256。离线构建可指定已填充的 `-DDEPS=/path/to/cache`。
 
 ```sh
 cmake --preset release
 cmake --build --preset release -j 4
 ctest --preset release
-cmake --install build/release --prefix dist
-dist/bin/runtimectl validate configs/demo.json
-dist/bin/runtimed configs/demo.json
+cmake --install build/release --prefix dist/local
+dist/local/bin/runtimectl validate configs/v2.json
+dist/local/bin/runtimed configs/v2.json
 ```
 
-Windows 便携包解压后，在包根目录使用两个 PowerShell 窗口。BIN 目录包含 LLVM 运行库，无需先安装编译器。
+第二个终端在源码根目录执行 `node examples/demo.mjs`。配置中的相对路径以进程工作目录为准。安装包的示例、配置、API 和 SDK 位于 `share/runtime`。Windows 包随附 LLVM 运行库，HTTPS 模型端点请用启用 OpenSSL 的 Linux 构建。
 
-```powershell
-Set-Location share/runtime
-../../bin/runtimed.exe configs/demo.json
-```
-
-在第二个窗口也进入 share/runtime。使用源码构建时，直接在仓库根目录运行下一条命令。
+只嵌入数学库和调度内核时，无需网络、SQLite 或模型依赖。下游可用 `find_package(Runtime 0.2 CONFIG REQUIRED)` 和 `Runtime::runtime_core`。
 
 ```sh
-node examples/demo.mjs
+cmake -S . -B build/core -G Ninja -DRUNTIME_CORE_ONLY=ON
+cmake --build build/core
+ctest --test-dir build/core
+cmake --install build/core --prefix dist/core
+cmake -S examples/embed -B build/embed -G Ninja -DCMAKE_PREFIX_PATH="$PWD/dist/core"
+cmake --build build/embed
+build/embed/consumer
 ```
 
-输出应包含 sensor 的 inspect 和 research 的 review，以及各自的任务号和 accepted。停止并用同一目录重启服务，再执行相同命令。两次输出的任务号应相同。示例使用两个主体、两个独立事件与不同的授权动作集，走正式的上下文、调度、发件箱与确认路径。示例没有外部业务副作用，只适用于专用的 demo 命名空间。
+## 容器部署
 
-## Compose
+在源码目录运行。Compose 构建 `ai-runtime:0.2.0` 并通过内部网络启动独立的 Node 客户端。服务使用非 root 用户、只读根文件系统和持久化卷。测试重启时保留原卷。
 
 ```sh
+docker compose config --quiet
 docker compose up -d --build --wait runtime
 docker compose run --rm example
 docker compose restart runtime
@@ -43,17 +64,29 @@ docker compose run --rm example
 docker compose down
 ```
 
-Compose 构建本地镜像 ai-runtime:0.1.0，状态保存在命名卷，管理通道只在容器内部监听。构建和获取基础镜像需要联网。示例凭据是公开的开发数据。正式接入前必须替换凭据、配置自己的隔离网络和加密入口。没有发布远程镜像。
+集成时把服务作为应用的 Compose 依赖，挂载配置、凭据和专用卷，客户端连接 `http://runtime:8080`。示例密钥是公开测试数据，部署前必须替换。管理口只监听实例回环地址。默认网络限制出站，外接模型需明确配置网络可达性和允许的主机。请在受控网络或有 TLS、鉴权与限流的网关后运行，限制健康检查和指标的访问范围。
 
-## 接入点
+## 调用入口
 
-| 入口 | 位置与用途 |
+| 需求 | 接口或文件 |
 | --- | --- |
-| C++ 内核 | [公开头文件](include/runtime/core.hpp)，[独立消费者](examples/embed)，用 find_package(Runtime 0.1 CONFIG REQUIRED) 引入 Runtime::runtime_core。只构建内核可指定 -DRUNTIME_CORE_ONLY=ON |
-| HTTP v1 | [OpenAPI](api/openapi.json)、[配置 Schema](api/config.schema.json)、[集成和恢复](docs/operations.md) |
-| SDK | [TypeScript](sdk/typescript/index.ts) 与 [C++](sdk/cpp/runtime_agent.hpp)。安装包 share/runtime/sdk/cpp 附带 HTTP 和 JSON 头文件 |
-| 服务 | runtimed CONFIG，runtimectl 的 validate、ready、diagnose、pause、resume、drain、reload、checkpoint 均以配置路径为最后一个参数 |
-| 负载工具 | runtime-sim 复现随机到达和分池服务，runtime-bench 按绝对发送时刻向运行中的 HTTP 服务提交任务 |
-| 自动验证 | [CTest 黑盒](tests/protocol.py)、[内核性质](tests/core.cpp)、[确定性重放](tests/replay.py)、[Linux CI](.github/workflows/ci.yml) |
+| 直接推理，无需注册 | `POST /v2/infer` |
+| 试算 Token 与路由 | `POST /v2/inference/estimate`、`GET /v2/models` |
+| 激发与数值信号 | `/v2/activation/{groups,sample,advance,signals,drain}` |
+| 注册及绑定 | `/v2/agents:batch`、`/v2/skills`、`/v2/agents/{id}/skills/{skill}` |
+| 调用与查询 | `/v2/agents/{id}/invoke`、`/v2/infer:batch`、`/v2/requests/{id}` |
+| 客户端 | [TypeScript](sdk/typescript/index.ts)、[C++](sdk/cpp/runtime_agent.hpp)、[完整示例](examples/demo.mjs) |
+| 模拟与压测 | [仿真配置](configs/simulation.json)、[可复现脚本](benchmarks/v2_smoke.py) |
 
-单主、单本地卷是本版的部署边界。禁止多副本各自从旧快照接管同一命名空间。现阶段不会自动清理历史上下文、任务或幂等记录，部署前需制定存储、备份和数据保留策略。
+下例使用开发配置中的客户端令牌。调用方应在首次提交前生成并保存幂等键。网络中断后复用同一键和请求体，收到响应后检查 `state`。
+
+```powershell
+$token = (Get-Content examples/demo.secret.json -Raw | ConvertFrom-Json).clients.demo
+$headers = @{ Authorization = "Bearer $token"; "Idempotency-Key" = [guid]::NewGuid().ToString() }
+$body = @{ instruction = "Echo"; input = "hello"; output = @{ mode = "text" } } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/v2/infer -Headers $headers -ContentType application/json -Body $body
+```
+
+## 兼容与版本
+
+`schema_version: 1` 启用原有 /v1 和业务确认流程，`schema_version: 2` 启用 /v2。两套服务必须使用不同数据库。旧版入口见 [v1 API](api/v1.openapi.json)、[原验收记录](docs/acceptance-v1.md)、[原性能报告](docs/performance.md) 和 [原运维说明](docs/operations.md)。版本化 CI 生成 Linux 安装包，容器任务在版本标签上导出镜像归档和校验和。第三方依赖见 [THIRD_PARTY.md](THIRD_PARTY.md)。

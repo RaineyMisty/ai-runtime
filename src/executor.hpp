@@ -1,5 +1,5 @@
 #pragma once
-#include "config.hpp"
+#include "routing.hpp"
 #include <condition_variable>
 #include <future>
 #include <mutex>
@@ -35,7 +35,7 @@ class Executor {
         }
     }
     std::future<Completion> submit(Inference inference, std::stop_token stop) {
-        Job job([q = std::move(inference), stop] { return infer(q, stop); });
+        Job job([q = std::move(inference), stop] { return provider(q.model).submit(q, stop); });
         auto result = job.get_future();
         {
             std::lock_guard lock(mutex);

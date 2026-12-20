@@ -1,3 +1,4 @@
+#include "contracts.hpp"
 #include "service.hpp"
 #include <atomic>
 #include <csignal>
@@ -16,12 +17,17 @@ using Request = httplib::Request;
 using Response = httplib::Response;
 struct Gateway {
     Service &runtime;
+    bool is_v2;
+    size_t max_body;
+    std::atomic_int sync_count{};
     string path;
     std::map<string, string> tenants;
     string admin;
     std::atomic_uint64_t seq{};
     std::atomic_int polls{};
-    Gateway(Service &service, string file, const J &c) : runtime(service), path(std::move(file)) {
+    Gateway(Service &service, string file, const J &c)
+        : runtime(service), is_v2(modern(c)),
+          max_body(c.at("interface").value("max_body_bytes", 65536)), path(std::move(file)) {
         auto credentials = J::parse(read_file(c.at("interface").at("credential_file")));
         admin = credentials.at("admin");
         require(admin.size() >= 16, "admin credential");
@@ -32,6 +38,9 @@ struct Gateway {
                     "invalid credentials");
         }
         require(!tenants.empty(), "no clients");
+        if (is_v2)
+            for (auto &[token, ns] : tenants)
+                runtime.seed(ns);
         seq = std::uint64_t(std::random_device{}()) << 32;
     }
     void handle(const Request &req, Response &res, string op, bool control) {
@@ -40,7 +49,7 @@ struct Gateway {
         if (trace.size() > 128 || trace.empty())
             trace = id;
         auto respond = [&](J data, int status) {
-            data["schema_version"] = 1;
+            data["schema_version"] = is_v2 ? 2 : 1;
             data["request_id"] = id;
             data["trace_id"] = trace;
             res.status = status;
@@ -77,7 +86,7 @@ struct Gateway {
                                            });
             require(body.is_object(), "object required");
             if (body.contains("schema_version")) {
-                require(body["schema_version"] == 1, "schema_version");
+                require(body["schema_version"] == (is_v2 ? 2 : 1), "schema_version");
                 body.erase("schema_version");
             }
             string target = req.matches.size() > 1 ? req.matches[1].str() : "";
@@ -88,6 +97,29 @@ struct Gateway {
                         --*n;
                 }
             } guard{nullptr};
+            if (is_v2) {
+                string sub = req.matches.size() > 2 ? req.matches[2].str() : "";
+                auto key = req.get_header_value("Idempotency-Key");
+                if (body.contains("request_id")) {
+                    auto client = identifier(body.at("request_id"));
+                    require(key.empty() || client == key, "conflicting request ID", 409);
+                    key = client;
+                    body.erase("request_id");
+                }
+                if (key.empty())
+                    key = id;
+                id = identifier(key);
+                bool async = req.get_header_value("Prefer") == "respond-async";
+                if (!async && (op == "infer" || op == "invoke" || op == "batch")) {
+                    ++sync_count;
+                    guard.n = &sync_count;
+                    require(sync_count <= 12, "synchronous capacity", 429);
+                }
+                auto data = runtime.v2(tenants.at(auth), op, target, sub, body, key, async);
+                id = data.value("request_id", id);
+                respond(data, async && (op == "infer" || op == "invoke" || op == "batch") ? 202 : 200);
+                return;
+            }
             if (op == "poll") {
                 ++polls;
                 guard.n = &polls;
@@ -106,7 +138,7 @@ struct Gateway {
     }
     void routes(httplib::Server &app, httplib::Server &ops) {
         for (auto *s : {&app, &ops}) {
-            s->set_payload_max_length(65536);
+            s->set_payload_max_length(max_body);
             s->set_read_timeout(5, 0);
             s->set_write_timeout(5, 0);
             s->set_keep_alive_timeout(2);
@@ -116,17 +148,50 @@ struct Gateway {
         auto route = [this](string op, bool ctl = false) {
             return [this, op, ctl](const Request &q, Response &r) { handle(q, r, op, ctl); };
         };
-        string agent = "/v1/agents/([a-zA-Z0-9_.-]{1,128})", task = "/v1/tasks/([1-9][0-9]{0,18})";
-        app.Put(agent, route("agent"));
-        app.Post(agent + "/events", route("event"));
-        app.Post("/v1/events:batch", route("batch"));
-        app.Post("/v1/tasks:batch", route("tasks"));
-        app.Post("/v1/tasks", route("task"));
-        app.Get(task, route("get"));
-        app.Post(task + ":cancel", route("cancel"));
-        app.Post("/v1/work:poll", route("poll"));
-        app.Put(task + "/context", route("context"));
-        app.Put("/v1/results/([1-9][0-9]{0,18})/ack", route("ack"));
+        if (is_v2) {
+            string key = "([a-zA-Z0-9_.-]{1,128})";
+            auto agents = "/v2/agents/" + key, skills = "/v2/skills/" + key,
+                 group = "/v2/activation/groups/" + key, request = "/v2/requests/" + key;
+            app.Post("/v2/agents:batch", route("agents"));
+            app.Put(agents, route("agent"));
+            app.Get(agents, route("get_agent"));
+            app.Put(agents + "/skills/" + key, route("bind"));
+            app.Delete(agents + "/skills/" + key, route("unbind"));
+            app.Post("/v2/skills", route("publish"));
+            app.Post("/v2/skills:validate", route("validate_skill"));
+            app.Get(skills, route("skill"));
+            app.Post(skills + "/versions", route("publish"));
+            app.Post(skills + "/versions/" + key + ":deprecate", route("deprecate"));
+            app.Delete(skills + "/versions/" + key, route("delete_skill"));
+            app.Post("/v2/activation/groups", route("act_create_group"));
+            app.Get(group, route("act_group"));
+            app.Put(group, route("act_update_group"));
+            app.Put(group + "/members/" + key, route("act_member"));
+            app.Delete(group + "/members/" + key, route("act_remove_member"));
+            app.Post("/v2/activation/advance", route("act_advance"));
+            app.Post("/v2/activation/sample", route("act_sample"));
+            app.Post("/v2/activation/signals", route("act_signal"));
+            app.Post("/v2/activation/drain", route("act_drain_events"));
+            app.Post("/v2/infer", route("infer"));
+            app.Post("/v2/infer:batch", route("batch"));
+            app.Post("/v2/inference/estimate", route("estimate"));
+            app.Post(agents + "/invoke", route("invoke"));
+            app.Get(request, route("status"));
+            app.Post(request + ":cancel", route("cancel"));
+            app.Get("/v2/models", route("models"));
+        } else {
+            string agent = "/v1/agents/([a-zA-Z0-9_.-]{1,128})", task = "/v1/tasks/([1-9][0-9]{0,18})";
+            app.Put(agent, route("agent"));
+            app.Post(agent + "/events", route("event"));
+            app.Post("/v1/events:batch", route("batch"));
+            app.Post("/v1/tasks:batch", route("tasks"));
+            app.Post("/v1/tasks", route("task"));
+            app.Get(task, route("get"));
+            app.Post(task + ":cancel", route("cancel"));
+            app.Post("/v1/work:poll", route("poll"));
+            app.Put(task + "/context", route("context"));
+            app.Put("/v1/results/([1-9][0-9]{0,18})/ack", route("ack"));
+        }
         app.Get("/livez", [](const Request &, Response &r) { r.set_content("alive\n", "text/plain"); });
         app.Get("/readyz", route("ready"));
         app.Get("/metrics", [this](const Request &, Response &r) {

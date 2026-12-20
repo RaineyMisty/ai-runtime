@@ -39,7 +39,9 @@ int main(int argc, char **argv) {
         double scale = c["clock"]["scale"], horizon = 86400. * days;
         require(scale > 0, "paused simulation");
         double sigma = std::sqrt(std::log1p(std::pow(c["mock"]["service_cv"].get<double>(), 2)));
-        auto &target = c["routing"]["agent_target_per_mille"];
+        require(c.contains("profiles") && (!modern(c) || c.contains("simulation")),
+                "simulation workload required");
+        auto &target = c[modern(c) ? "simulation" : "routing"]["agent_target_per_mille"];
         double deadline = c["scheduler"]["deadline_real_ms"]["background"].get<double>() / 1000;
         int limit = c["scheduler"]["max_ready"];
         auto profiles = c["profiles"];

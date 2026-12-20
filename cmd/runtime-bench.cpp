@@ -10,7 +10,9 @@ using namespace std::chrono;
 using namespace std::chrono_literals;
 int main(int argc, char **argv) {
     try {
-        require(argc == 6, "runtime-bench BASE CLIENT_TOKEN_FILE RATE_PER_S REQUESTS WORKERS");
+        bool v2 = argc == 7 && string(argv[6]) == "v2";
+        require(argc == 6 || v2,
+                "runtime-bench BASE CLIENT_TOKEN_FILE RATE_PER_S REQUESTS WORKERS [v2]");
         string token = read_file(argv[2]);
         while (!token.empty() && std::isspace(static_cast<unsigned char>(token.back())))
             token.pop_back();
@@ -43,30 +45,40 @@ int main(int argc, char **argv) {
                     try {
                         if (sent - scheduled < 100) {
                             auto key = "bench-" + run + "-" + std::to_string(i);
-                            auto task = client.task(key, {{"actions", J::array({"ok"})},
-                                                          {"read_set", J::object()},
-                                                          {"material", "probe"}});
-                            string id = task.at("task_id");
-                            receipt = elapsed();
-                            for (;;) {
-                                auto response = client.request("GET", "/v1/tasks/" + id);
-                                state = response.at("state");
-                                if (state == "AwaitingCommit") {
-                                    result = elapsed();
-                                    client.ack(id, {{"status", "accepted"}, {"commit_ref", key}});
-                                    ack = elapsed();
-                                    state = "accepted";
-                                    break;
+                            if (v2) {
+                                auto done = client.infer({{"instruction", "Echo"},
+                                                          {"input", "probe"},
+                                                          {"output", {{"mode", "text"}}}},
+                                                         key);
+                                result = elapsed();
+                                state = done.at("state");
+                            } else {
+                                auto task = client.task(key, {{"actions", J::array({"ok"})},
+                                                              {"read_set", J::object()},
+                                                              {"material", "probe"}});
+                                string id = task.at("task_id");
+                                receipt = elapsed();
+                                for (;;) {
+                                    auto response = client.request("GET", "/v1/tasks/" + id);
+                                    state = response.at("state");
+                                    if (state == "AwaitingCommit") {
+                                        result = elapsed();
+                                        client.ack(id, {{"status", "accepted"}, {"commit_ref", key}});
+                                        ack = elapsed();
+                                        state = "accepted";
+                                        break;
+                                    }
+                                    if (state == "Expired" || state == "Failed" ||
+                                        elapsed() - sent > 60000)
+                                        break;
+                                    std::this_thread::sleep_for(20ms);
                                 }
-                                if (state == "Expired" || state == "Failed" || elapsed() - sent > 60000)
-                                    break;
-                                std::this_thread::sleep_for(20ms);
                             }
                         }
                     } catch (...) {
                         state = "error";
                     }
-                    if (state != "accepted")
+                    if (state != "accepted" && state != "Completed")
                         ++errors;
                     std::lock_guard lock(output);
                     std::cout << i << ',' << scheduled << ',' << sent << ',' << receipt << ',' << result

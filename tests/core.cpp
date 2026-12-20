@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <runtime/clock.hpp>
 #include <runtime/core.hpp>
+#include <runtime/math.hpp>
 #include <set>
 #include <stdexcept>
 using namespace runtime;
@@ -97,6 +99,25 @@ static void fair() {
     CHECK(ctrl.limit > .8 && ctrl.limit < 1);
 }
 int main() {
+    Random left{71}, right{71};
+    CHECK(math::uniform(left) == math::uniform(right));
+    CHECK(math::bernoulli(left, 1) && !math::bernoulli(right, 0));
+    CHECK(math::gaussian(left) == math::gaussian(right));
+    auto times = math::poisson_process(left, 3, 100, 1000);
+    CHECK(times == math::poisson_process(right, 3, 100, 1000) && times.size() > 200 &&
+          times.size() < 400);
+    auto unique = math::sample(left, std::array<double, 4>{1, 0, 2, 3}, 3, false);
+    std::sort(unique.begin(), unique.end());
+    CHECK(unique == std::vector<std::size_t>({0, 2, 3}));
+    CHECK(math::decay(4, 0, 100) == 4 && math::crosses(1, math::accumulate(1, 2), 3));
+    CHECK(math::periodic(1, 10, 3) == 3 && math::cooled(5, 9, 4));
+    math::Window window(5);
+    CHECK(window.add(0, 2) == 2 && window.add(1, 3) == 5 && window.add(5, 4) == 7);
+    SimulationClock clock;
+    clock.advance(Ticks{5});
+    CHECK(clock.read().count() == 5);
+    clock.reset(Ticks{3});
+    CHECK(clock.read().count() == 3);
     timers();
     activation();
     fair();

@@ -4,14 +4,38 @@
 #include <condition_variable>
 #include <future>
 #include <list>
+#include <map>
 #include <mutex>
+#include <runtime/clock.hpp>
 #include <thread>
 namespace rt {
+i64 service_ms();
 class Service {
     using Lock = std::unique_lock<std::mutex>;
     std::mutex mutex;
     std::condition_variable cv;
-    Store db;
+    std::unique_ptr<StorageBackend> backend;
+    StorageBackend &db;
+    struct Counters {
+        i64 admitted{}, completed{}, rejected{}, retries{}, tokens{};
+    } counts;
+    RealtimeClock realtime{1};
+    std::map<i64, int> waiters;
+    std::map<i64, J> transient;
+    void prune(i64);
+    void finish(i64, string, string, i64, J result = nullptr);
+    void complete_v2(const J &, int, const Completion &, i64);
+    J registry(string ns, string op, string id, string sub, const J &body);
+    J skill_for(string ns, string agent, const J &request);
+    J activation(string ns, string op, string id, J b, string key, bool automatic = false);
+    void tick_groups();
+    J compute(Lock &, string ns, string agent, J b, string key, bool estimate, bool async);
+    J status(string ns, string key);
+    J await_request(Lock &, string ns, string key, bool async);
+    void bind(string ns, string id, string skill, string version);
+    void add_member(string ns, string group, string id, const J &spec);
+    void unlocked_group(string ns, string group);
+
     J cfg;
     Executor workers;
     i64 policy;
@@ -68,6 +92,8 @@ class Service {
 
   public:
     explicit Service(J cfg);
+    J v2(string ns, string op, string id, string sub, J b, string key, bool async);
+    void seed(string ns);
     void start();
     ~Service();
     J invoke(string ns, string op, string id, J body, string key);

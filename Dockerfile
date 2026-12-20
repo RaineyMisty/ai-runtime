@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 ca-c
 COPY --from=builder /out/bin/ /usr/local/bin/
 COPY --from=builder /out/THIRD_PARTY.md /usr/share/doc/runtime/
 COPY --from=builder /out/share/runtime/configs/ /etc/runtime/
+COPY configs/container.json /etc/runtime/runtime.json
 USER 10001:10001
 EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=3s --retries=5 CMD ["runtimectl", "ready", "/etc/runtime/runtime.json"]

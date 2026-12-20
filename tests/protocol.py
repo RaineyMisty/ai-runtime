@@ -348,7 +348,7 @@ class Protocol(unittest.TestCase):
         url = f"http://127.0.0.1:{self.app}"
         for _ in range(2):
             self.start()
-            out = subprocess.check_output(["node", "examples/demo.mjs", url], cwd=ROOT, timeout=30)
+            out = subprocess.check_output(["node", "examples/v1.mjs", url], cwd=ROOT, timeout=30)
             self.assertIn(b"inspect accepted", out)
             self.assertIn(b"review accepted", out)
         secret = self.dir / "token"
@@ -390,5 +390,3 @@ class Protocol(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-
-

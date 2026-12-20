@@ -1,0 +1,192 @@
+{
+  "schema_version": 2,
+  "mode": "simulation",
+  "clock": {
+    "source": "simulation",
+    "scale": 6,
+    "seed": 42
+  },
+  "activation": {
+    "mode": "independent_rate",
+    "mean_ticks": 60,
+    "density": 1,
+    "period_ticks": 0,
+    "page_size": 128,
+    "max_members": 20000,
+    "max_groups": 128,
+    "max_pending": 2048
+  },
+  "scheduler": {
+    "max_ready": 2048,
+    "max_model_attempts": 2,
+    "reserved_pct": {
+      "interactive": 20,
+      "emergency": 10
+    },
+    "background_weights": {
+      "standard": 20,
+      "bulk": 25,
+      "deferred": 30,
+      "idle": 25
+    },
+    "controller": {
+      "target_pct": 65,
+      "high_pct": 85,
+      "low_pct": 55,
+      "sample_real_seconds": 10,
+      "window_real_seconds": 60,
+      "cut_pct": 20,
+      "recover_pct": 2,
+      "high_windows": 3,
+      "low_windows": 6
+    },
+    "deadline_real_ms": {
+      "interactive": 8000,
+      "background": 60000
+    },
+    "namespace_queue_limit": 1024,
+    "aging_ms": 3000
+  },
+  "routing": {
+    "max_upgrades": 1
+  },
+  "models": {
+    "L1": {
+      "provider": "mock",
+      "model": "small",
+      "slots": 12,
+      "max_input": 7168,
+      "max_output": 1024,
+      "temperature": 0.2,
+      "context_window": 8192,
+      "max_batch_tokens": 8192,
+      "expected_ms": 100,
+      "capabilities": {
+        "text": true,
+        "choice": true,
+        "structured": true,
+        "tool_call": true,
+        "native_schema": false
+      },
+      "tokenizer": {
+        "type": "conservative",
+        "overhead": 24
+      }
+    },
+    "L2": {
+      "provider": "mock",
+      "model": "medium",
+      "slots": 2,
+      "max_input": 15360,
+      "max_output": 1024,
+      "temperature": 0.3,
+      "context_window": 16384,
+      "max_batch_tokens": 16384,
+      "expected_ms": 100,
+      "capabilities": {
+        "text": true,
+        "choice": true,
+        "structured": true,
+        "tool_call": true,
+        "native_schema": false
+      },
+      "tokenizer": {
+        "type": "conservative",
+        "overhead": 24
+      }
+    },
+    "L3": {
+      "provider": "mock",
+      "model": "frontier",
+      "slots": 1,
+      "max_input": 31744,
+      "max_output": 1024,
+      "temperature": 0.2,
+      "context_window": 32768,
+      "max_batch_tokens": 32768,
+      "expected_ms": 100,
+      "capabilities": {
+        "text": true,
+        "choice": true,
+        "structured": true,
+        "tool_call": true,
+        "native_schema": false
+      },
+      "tokenizer": {
+        "type": "conservative",
+        "overhead": 24
+      }
+    }
+  },
+  "mock": {
+    "mean_service_ms": 2000,
+    "service_cv": 1,
+    "distribution": "lognormal"
+  },
+  "billing": {
+    "allow_paid": false,
+    "daily_micro_usd": {
+      "agent": 0,
+      "task": 0
+    },
+    "cloud_allowed_hosts": []
+  },
+  "storage": {
+    "driver": "sqlite",
+    "path": "runtime-v2.db"
+  },
+  "interface": {
+    "listen": "127.0.0.1:8080",
+    "admin": "127.0.0.1:9090",
+    "credential_file": "examples/demo.secret.json",
+    "max_body_bytes": 1048576
+  },
+  "skills": [],
+  "retention": {
+    "inference_input": 0,
+    "inference_output": 300,
+    "idempotency": 86400,
+    "activation_history": 0,
+    "technical_logs": 604800,
+    "usage_ledger": 2592000
+  },
+  "simulation": {
+    "agent_target_per_mille": {
+      "L1": 989,
+      "L2": 10,
+      "L3": 1
+    }
+  },
+  "profiles": [
+    {
+      "name": "S",
+      "count": 12,
+      "mean_sim_seconds": 60
+    },
+    {
+      "name": "A",
+      "count": 68,
+      "mean_sim_seconds": 600
+    },
+    {
+      "name": "B",
+      "count": 320,
+      "mean_sim_seconds": 3600
+    },
+    {
+      "name": "C",
+      "count": 1100,
+      "mean_sim_seconds": 21600
+    },
+    {
+      "name": "D",
+      "count": 2500,
+      "mean_sim_seconds": 86400
+    },
+    {
+      "name": "E",
+      "count": 6000,
+      "mean_sim_seconds": 259200
+    }
+  ]
+}

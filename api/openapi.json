@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "AI Runtime HTTP API",
-    "version": "0.1.0",
-    "description": "Identity is bound to a Bearer credential. Reuse the idempotency key and original body after disconnection. Times are Unix milliseconds unless otherwise named."
+    "title": "AI Runtime v2",
+    "version": "0.2.0",
+    "description": "All group times use logical ticks. Execution timeouts and budgets use real time. Bind a request ID to the same canonical payload when retrying. The body request_id and Idempotency-Key must agree when both are present."
   },
   "servers": [
     {
@@ -23,219 +23,565 @@
       }
     },
     "schemas": {
-      "Agent": {
+      "Schema": {
         "type": "object",
         "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "object",
+              "array",
+              "string",
+              "integer",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Schema"
+            }
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "$ref": "#/components/schemas/Schema"
+          },
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "enum": {
+            "type": "array",
+            "items": {}
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "maximum": {
+            "type": "number"
+          },
+          "minItems": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxItems": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "$id": {
+            "type": "string"
+          },
           "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "Output": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "choice",
+              "text",
+              "structured",
+              "tool_call"
+            ]
+          },
+          "schema_version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 256
+          },
+          "schema": {
+            "$ref": "#/components/schemas/Schema"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "parameters": {
+                  "$ref": "#/components/schemas/Schema"
+                }
+              },
+              "required": [
+                "name",
+                "parameters"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "Compute": {
+        "type": "object",
+        "properties": {
+          "preferred_tier": {
+            "type": "string",
+            "enum": [
+              "L1",
+              "L2",
+              "L3"
+            ]
+          },
+          "maximum_tier": {
+            "type": "string",
+            "enum": [
+              "L1",
+              "L2",
+              "L3"
+            ]
+          },
+          "max_input_tokens": {
             "type": "integer",
             "minimum": 1
           },
-          "profile": {
+          "max_output_tokens": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "max_cost_micro_usd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required_capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "choice",
+                "text",
+                "tool_call",
+                "structured",
+                "native_schema"
+              ]
+            }
+          },
+          "pool": {
             "type": "string",
-            "minLength": 1
+            "enum": [
+              "interactive",
+              "emergency",
+              "standard",
+              "bulk",
+              "deferred",
+              "idle"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "Execution": {
+        "type": "object",
+        "properties": {
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600000
+          },
+          "max_attempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "allow_escalation": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "Privacy": {
+        "type": "object",
+        "properties": {
+          "allow_cloud": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "Binding": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          }
+        },
+        "required": [
+          "skill",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "Agent": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
           },
           "weight": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 1000
-          },
-          "period_sim_seconds": {
-            "type": "integer",
-            "minimum": 0
+            "minimum": 1
           },
           "status": {
             "type": "string",
             "enum": [
               "active",
-              "revoked",
-              "sleeping",
-              "deleted"
+              "disabled"
             ]
-          }
-        },
-        "required": [
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "Event": {
-        "type": "object",
-        "properties": {
-          "event_id": {
-            "type": "string",
-            "minLength": 1
           },
-          "type": {
-            "type": "string",
-            "minLength": 1
+          "metadata_ref": {
+            "type": "string"
           },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "ttl_ms": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100000000
-          },
-          "pool": {
+          "resource_profile": {
             "type": "string",
             "enum": [
               "interactive",
               "emergency",
-              "base",
-              "office",
-              "situation",
-              "self"
+              "standard",
+              "bulk",
+              "deferred",
+              "idle"
             ]
           },
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
-          "object": {
-            "type": "string",
-            "minLength": 1
-          },
-          "strength": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "merge_key": {
-            "type": "string",
-            "minLength": 1
-          },
-          "parent_result_id": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "event_id",
-          "type",
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "Context": {
-        "type": "object",
-        "properties": {
-          "material": {},
-          "read_set": {
-            "type": "object"
-          },
-          "actions": {
+          "groups": {
             "type": "array",
             "items": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
             },
-            "minItems": 1,
-            "maxItems": 64
+            "maxItems": 128
           },
-          "min_tier": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Binding"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
           },
-          "allow_cloud": {
-            "type": "boolean",
-            "default": false
-          },
-          "max_output": {
+          "weight": {
             "type": "integer",
             "minimum": 1
+          },
+          "period_ticks": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
-          "material",
-          "read_set",
-          "actions"
+          "agent_id"
         ],
         "additionalProperties": false
       },
-      "Task": {
+      "Group": {
         "type": "object",
         "properties": {
-          "context": {
-            "$ref": "#/components/schemas/Context"
+          "group_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
           },
-          "ttl_ms": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "independent_rate",
+              "fixed_density",
+              "shuffle_epoch"
+            ]
+          },
+          "clock": {
+            "type": "string",
+            "enum": [
+              "simulation",
+              "external",
+              "realtime"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "period_ticks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mean_ticks": {
+            "type": "number"
+          },
+          "density": {
+            "type": "number"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "stochastic": {
+            "type": "boolean"
+          },
+          "cooldown_ticks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "decay_per_tick": {
+            "type": "number"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "Advance": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "delta_ticks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cursor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page_size": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100000000
-          },
-          "pool": {
-            "type": "string",
-            "enum": [
-              "interactive",
-              "emergency",
-              "base",
-              "office",
-              "situation",
-              "self"
-            ]
+            "maximum": 1024
           }
         },
         "required": [
-          "context"
+          "group_id",
+          "delta_ticks"
         ],
         "additionalProperties": false
       },
-      "Ack": {
+      "Page": {
         "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "accepted",
-              "stale",
-              "rejected",
-              "expired"
-            ]
-          },
-          "commit_ref": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "additionalProperties": false
-      },
-      "Envelope": {
-        "type": "object",
-        "required": [
-          "request_id",
-          "trace_id",
-          "schema_version"
-        ],
         "properties": {
           "request_id": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
           },
-          "trace_id": {
+          "tick": {
+            "type": "number"
+          },
+          "next_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "activations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "offset_ticks": {
+                  "type": "number"
+                },
+                "agent_id": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                }
+              },
+              "required": [
+                "kind",
+                "offset_ticks",
+                "agent_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "activations",
+          "next_revision"
+        ],
+        "additionalProperties": true
+      },
+      "Response": {
+        "type": "object",
+        "properties": {
+          "request_id": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
           },
           "schema_version": {
-            "const": 1
+            "const": 2
+          },
+          "trace_id": {
+            "type": "string"
           }
-        }
+        },
+        "required": [
+          "request_id",
+          "schema_version",
+          "trace_id"
+        ],
+        "additionalProperties": true
+      },
+      "Estimate": {
+        "type": "object",
+        "properties": {
+          "eligible_tiers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "L1",
+                "L2",
+                "L3"
+              ]
+            }
+          },
+          "recommended_tier": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "L1",
+                  "L2",
+                  "L3"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capacity_available": {
+            "type": "boolean"
+          },
+          "estimated_cost": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimated_input_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reserved_output_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimation_method": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eligible_tiers",
+          "capacity_available"
+        ],
+        "additionalProperties": true
       },
       "Result": {
         "type": "object",
         "properties": {
-          "result_id": {
+          "request_id": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
           },
-          "action": {
+          "state": {
             "type": "string",
-            "minLength": 1
+            "enum": [
+              "Queued",
+              "Running",
+              "Retry",
+              "Completed",
+              "Failed",
+              "TimedOut",
+              "Unknown",
+              "Cancelled"
+            ]
+          },
+          "output": {},
+          "usage": {
+            "type": "object"
           },
           "tier": {
             "type": "string",
@@ -245,161 +591,196 @@
               "L3"
             ]
           },
-          "usage": {
-            "type": "object"
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
           },
-          "read_set": {
-            "type": "object"
+          "skill_version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "output_expired": {
+            "type": "boolean"
+          },
+          "read_set": {},
+          "error": {
+            "type": "string"
+          },
+          "deadline_ms": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
-          "result_id",
-          "action",
-          "tier",
-          "read_set"
+          "request_id",
+          "state"
         ],
-        "additionalProperties": false
+        "additionalProperties": true
       },
-      "TaskState": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Envelope"
+      "Skill": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
           },
-          {
+          "version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "input": {
             "type": "object",
             "properties": {
-              "state": {
-                "type": "string",
-                "minLength": 1
-              },
-              "task_id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "attempt": {
-                "type": "integer"
-              },
-              "deadline_ms": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "policy_version": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "result": {
-                "$ref": "#/components/schemas/Result"
-              },
-              "ack": {
-                "$ref": "#/components/schemas/Ack"
+              "schema": {
+                "$ref": "#/components/schemas/Schema"
               }
             },
             "required": [
-              "task_id",
-              "state"
-            ]
-          }
-        ]
-      },
-      "Work": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Envelope"
+              "schema"
+            ],
+            "additionalProperties": false
           },
-          {
+          "instruction": {
             "type": "object",
             "properties": {
-              "cursor": {
-                "type": "integer"
+              "system": {
+                "type": "string"
               },
-              "items": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "task_id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "context",
-                        "result"
-                      ]
-                    },
-                    "nonce": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "agent_id": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "version": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "deadline_ms": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "result": {
-                      "$ref": "#/components/schemas/Result"
-                    }
-                  }
-                }
+              "template": {
+                "type": "string"
               }
-            }
+            },
+            "required": [
+              "template"
+            ],
+            "additionalProperties": false
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          },
+          "compute": {
+            "$ref": "#/components/schemas/Compute"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/Execution"
+          },
+          "privacy": {
+            "$ref": "#/components/schemas/Privacy"
           }
-        ]
+        },
+        "required": [
+          "id",
+          "version",
+          "input",
+          "instruction",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "Direct": {
+        "type": "object",
+        "properties": {
+          "instruction": {
+            "type": "string"
+          },
+          "input": {},
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          },
+          "read_set": {},
+          "request_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "compute": {
+            "$ref": "#/components/schemas/Compute"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/Execution"
+          },
+          "privacy": {
+            "$ref": "#/components/schemas/Privacy"
+          }
+        },
+        "required": [
+          "instruction",
+          "input",
+          "output"
+        ],
+        "additionalProperties": false
+      },
+      "Invoke": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "input": {},
+          "read_set": {},
+          "request_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+          },
+          "privacy": {
+            "$ref": "#/components/schemas/Privacy"
+          }
+        },
+        "required": [
+          "skill",
+          "input"
+        ],
+        "additionalProperties": false
       }
     }
   },
   "paths": {
-    "/v1/agents/{id}": {
+    "/v2/agents/{id}": {
       "put": {
-        "operationId": "upsertAgent",
+        "operationId": "register",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope"
+                  "$ref": "#/components/schemas/Response"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
@@ -415,222 +796,96 @@
             }
           }
         }
-      }
-    },
-    "/v1/agents/{id}/events": {
-      "post": {
-        "operationId": "emit",
+      },
+      "get": {
+        "operationId": "agent",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope"
+                  "$ref": "#/components/schemas/Response"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
           }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Event"
-              }
-            }
-          }
         }
       }
     },
-    "/v1/events:batch": {
+    "/v2/agents:batch": {
       "post": {
-        "operationId": "emitBatch",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Credential required"
-          },
-          "404": {
-            "description": "Resource unavailable"
-          },
-          "409": {
-            "description": "Version or idempotency conflict"
-          },
-          "422": {
-            "description": "Invalid request"
-          },
-          "429": {
-            "description": "Admission limit reached"
-          },
-          "503": {
-            "description": "Service unavailable"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "agent_id": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "event": {
-                          "$ref": "#/components/schemas/Event"
-                        }
-                      },
-                      "required": [
-                        "agent_id",
-                        "event"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "maxItems": 256
-                  }
-                },
-                "required": [
-                  "items"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/tasks": {
-      "post": {
-        "operationId": "submit",
+        "operationId": "registerBatch",
         "parameters": [
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskState"
+                  "$ref": "#/components/schemas/Response"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
-          },
-          "503": {
-            "description": "Service unavailable"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Task"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/tasks:batch": {
-      "post": {
-        "operationId": "submitBatch",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Credential required"
-          },
-          "404": {
-            "description": "Resource unavailable"
-          },
-          "409": {
-            "description": "Version or idempotency conflict"
-          },
-          "422": {
-            "description": "Invalid request"
-          },
-          "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
@@ -648,21 +903,61 @@
                     "items": {
                       "type": "object",
                       "properties": {
-                        "key": {
+                        "id": {
                           "type": "string",
-                          "minLength": 1
+                          "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
                         },
-                        "task": {
-                          "$ref": "#/components/schemas/Task"
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "disabled"
+                          ]
+                        },
+                        "metadata_ref": {
+                          "type": "string"
+                        },
+                        "resource_profile": {
+                          "type": "string",
+                          "enum": [
+                            "interactive",
+                            "emergency",
+                            "standard",
+                            "bulk",
+                            "deferred",
+                            "idle"
+                          ]
+                        },
+                        "groups": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                          },
+                          "maxItems": 128
+                        },
+                        "skills": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Binding"
+                          },
+                          "maxItems": 128
                         }
                       },
                       "required": [
-                        "key",
-                        "task"
+                        "id"
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 256
+                    "maxItems": 500
                   }
                 },
                 "required": [
@@ -675,127 +970,57 @@
         }
       }
     },
-    "/v1/tasks/{id}": {
-      "get": {
-        "operationId": "getTask",
+    "/v2/agents/{id}/skills/{skill}": {
+      "put": {
+        "operationId": "bind",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskState"
+                  "$ref": "#/components/schemas/Response"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
-          },
-          "503": {
-            "description": "Service unavailable"
-          }
-        }
-      }
-    },
-    "/v1/tasks/{id}:cancel": {
-      "post": {
-        "operationId": "cancel",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Credential required"
-          },
-          "404": {
-            "description": "Resource unavailable"
-          },
-          "409": {
-            "description": "Version or idempotency conflict"
-          },
-          "422": {
-            "description": "Invalid request"
-          },
-          "429": {
-            "description": "Admission limit reached"
-          },
-          "503": {
-            "description": "Service unavailable"
-          }
-        }
-      }
-    },
-    "/v1/work:poll": {
-      "post": {
-        "operationId": "poll",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Work"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Credential required"
-          },
-          "404": {
-            "description": "Resource unavailable"
-          },
-          "409": {
-            "description": "Version or idempotency conflict"
-          },
-          "422": {
-            "description": "Invalid request"
-          },
-          "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
@@ -808,14 +1033,730 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "cursor": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unbind",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/v2/skills": {
+      "post": {
+        "operationId": "publish",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Skill"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/skills:validate": {
+      "post": {
+        "operationId": "validate",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Skill"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/skills/{skill}": {
+      "get": {
+        "operationId": "skill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/v2/skills/{skill}/versions": {
+      "post": {
+        "operationId": "publishVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Skill"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/skills/{skill}/versions/{version}:deprecate": {
+      "post": {
+        "operationId": "deprecate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/v2/skills/{skill}/versions/{version}": {
+      "delete": {
+        "operationId": "deleteSkill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/v2/activation/groups": {
+      "post": {
+        "operationId": "createGroup",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "independent_rate",
+                      "fixed_density",
+                      "shuffle_epoch"
+                    ]
+                  },
+                  "clock": {
+                    "type": "string",
+                    "enum": [
+                      "simulation",
+                      "external",
+                      "realtime"
+                    ]
+                  },
+                  "seed": {
                     "type": "integer",
                     "minimum": 0
                   },
-                  "wait_ms": {
+                  "period_ticks": {
                     "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10000
+                    "minimum": 0
+                  },
+                  "mean_ticks": {
+                    "type": "number"
+                  },
+                  "density": {
+                    "type": "number"
+                  },
+                  "threshold": {
+                    "type": "number"
+                  },
+                  "stochastic": {
+                    "type": "boolean"
+                  },
+                  "cooldown_ticks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "decay_per_tick": {
+                    "type": "number"
+                  },
+                  "members": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Member"
+                    }
+                  }
+                },
+                "required": [
+                  "group_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/activation/groups/{id}": {
+      "get": {
+        "operationId": "group",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateGroup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Group"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/activation/groups/{id}/members/{agent}": {
+      "put": {
+        "operationId": "upsertMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "weight": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "period_ticks": {
+                    "type": "integer",
+                    "minimum": 0
                   }
                 },
                 "required": [],
@@ -824,47 +1765,163 @@
             }
           }
         }
-      }
-    },
-    "/v1/tasks/{id}/context": {
-      "put": {
-        "operationId": "prepare",
+      },
+      "delete": {
+        "operationId": "removeMember",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope"
+                  "$ref": "#/components/schemas/Response"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/v2/activation/advance": {
+      "post": {
+        "operationId": "advance",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Advance"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/activation/sample": {
+      "post": {
+        "operationId": "sample",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
@@ -877,17 +1934,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "nonce": {
+                  "group_id": {
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
                   },
-                  "context": {
-                    "$ref": "#/components/schemas/Context"
+                  "request_id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
                   }
                 },
                 "required": [
-                  "nonce",
-                  "context"
+                  "group_id"
                 ],
                 "additionalProperties": false
               }
@@ -896,45 +1953,47 @@
         }
       }
     },
-    "/v1/results/{id}/ack": {
-      "put": {
-        "operationId": "ack",
+    "/v2/activation/drain": {
+      "post": {
+        "operationId": "drain",
         "parameters": [
           {
-            "name": "id",
-            "in": "path",
-            "required": true,
+            "name": "Idempotency-Key",
+            "in": "header",
             "schema": {
               "type": "string",
-              "minLength": 1
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope"
+                  "$ref": "#/components/schemas/Page"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
@@ -945,9 +2004,624 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Ack"
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  }
+                },
+                "required": [
+                  "group_id"
+                ],
+                "additionalProperties": false
               }
             }
+          }
+        }
+      }
+    },
+    "/v2/activation/signals": {
+      "post": {
+        "operationId": "signal",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "agent_id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "agent_id",
+                  "group_id",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/inference/estimate": {
+      "post": {
+        "operationId": "estimate",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimate"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Direct"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "skill": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "version": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "input": {},
+                      "read_set": {},
+                      "request_id": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "privacy": {
+                        "$ref": "#/components/schemas/Privacy"
+                      }
+                    },
+                    "required": [
+                      "agent_id",
+                      "skill",
+                      "input"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/infer": {
+      "post": {
+        "operationId": "infer",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "respond-async"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Asynchronous job receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Direct"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/agents/{id}/invoke": {
+      "post": {
+        "operationId": "invoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "respond-async"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Asynchronous job receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Invoke"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/infer:batch": {
+      "post": {
+        "operationId": "batch",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "respond-async"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Asynchronous job receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "request_id": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                        },
+                        "agent_id": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                        },
+                        "request": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/Direct"
+                            },
+                            {
+                              "$ref": "#/components/schemas/Invoke"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "request_id",
+                        "request"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/requests/{id}": {
+      "get": {
+        "operationId": "status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/v2/requests/{id}:cancel": {
+      "post": {
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/v2/models": {
+      "get": {
+        "operationId": "models",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
+          },
+          "409": {
+            "description": "Version or request conflict"
+          },
+          "422": {
+            "description": "Invalid contract"
+          },
+          "429": {
+            "description": "Backpressure or quota exceeded"
+          },
+          "503": {
+            "description": "Service unavailable"
           }
         }
       }
@@ -958,30 +2632,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
@@ -996,29 +2672,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope"
+                  "$ref": "#/components/schemas/Response"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"
@@ -1033,30 +2712,32 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Success",
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
                 }
               }
             }
           },
           "401": {
-            "description": "Credential required"
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Resource unavailable"
+            "description": "Not found"
+          },
+          "408": {
+            "description": "Estimation timeout"
           },
           "409": {
-            "description": "Version or idempotency conflict"
+            "description": "Version or request conflict"
           },
           "422": {
-            "description": "Invalid request"
+            "description": "Invalid contract"
           },
           "429": {
-            "description": "Admission limit reached"
+            "description": "Backpressure or quota exceeded"
           },
           "503": {
             "description": "Service unavailable"

@@ -1,5 +1,6 @@
 #include "config.hpp"
 #include "schema.hpp"
+#include <algorithm>
 #include <fstream>
 #include <regex>
 namespace rt {
@@ -9,29 +10,30 @@ string read_file(const string &path) {
     return string(std::istreambuf_iterator<char>(in), {});
 }
 // Interpret only the keywords used in the shipped, embedded configuration schema.
-static void validate(const J &v, const J &s, const string &path) {
+static void validate(const J &v, const J &s, const string &path, const J &root) {
     if (s.contains("enum")) {
         require(std::ranges::find(s.at("enum"), v) != s.at("enum").end(), path);
         return;
     }
     if (s.contains("$ref")) {
-        static const auto model = J::parse(config_schema).at("$defs").at("model");
-        validate(v, model, path);
+        validate(v, root.at("$defs").at("model"), path, root);
         return;
     }
     auto type = s.at("type");
     if (type == "object") {
         require(v.is_object(), path);
+        if (!s.contains("properties"))
+            return;
         for (auto &k : s.at("required"))
             require(v.contains(k.get<string>()), path + "." + k.get<string>());
         for (auto &[k, x] : v.items()) {
             require(s.at("properties").contains(k), path + "." + k);
-            validate(x, s.at("properties").at(k), path + "." + k);
+            validate(x, s.at("properties").at(k), path + "." + k, root);
         }
     } else if (type == "array") {
         require(v.is_array() && v.size() >= s.at("minItems") && v.size() <= s.at("maxItems"), path);
         for (auto &x : v)
-            validate(x, s.at("items"), path + "[]");
+            validate(x, s.at("items"), path + "[]", root);
     } else if (type == "string")
         require(v.is_string() && !v.get_ref<const string &>().empty() &&
                     v.get_ref<const string &>().size() <= 512 &&
@@ -60,7 +62,7 @@ Shares shares(const J &cfg) {
     Shares w{100 * a, 100 * b};
     int sum = 0;
     for (int i = 2; i < pools; i++) {
-        int p = s.at("background_weights").at(names[i]);
+        int p = s.at("background_weights").at(modern(cfg) ? classes[i] : names[i]);
         sum += p;
         w[i] = left * p;
     }
@@ -90,8 +92,22 @@ std::array<Capability, 3> capabilities(const J &cfg) {
 }
 J config(const string &path) {
     auto cfg = J::parse(read_file(path));
-    static const J schema = J::parse(config_schema);
-    validate(cfg, schema, "config");
+    static const J v1 = J::parse(legacy_schema), v2 = J::parse(config_schema);
+    auto &schema = modern(cfg) ? v2 : v1;
+    validate(cfg, schema, "config", schema);
+    if (modern(cfg)) {
+        std::set<std::pair<string, string>> definitions;
+        for (auto &skill : cfg.at("skills")) {
+            validate_skill(skill);
+            require(definitions.emplace(skill.at("id").get<string>(), skill.at("version").get<string>())
+                        .second,
+                    "duplicate skill");
+        }
+        if (cfg["storage"]["driver"] == "memory")
+            cfg["storage"]["path"] = ":memory:";
+        if (cfg.contains("simulation"))
+            require(cfg.contains("profiles"), "simulation profiles");
+    }
     shares(cfg);
     auto ctrl = controller(cfg);
     auto &c = cfg["scheduler"]["controller"];
@@ -102,12 +118,37 @@ J config(const string &path) {
     address(net["listen"]);
     require(address(net["admin"]).first == "127.0.0.1" && net["listen"] != net["admin"], "admin");
     std::set<string> profiles;
-    for (auto &p : cfg["profiles"])
-        require(profiles.insert(p["name"]).second, "duplicate profile");
+    if (cfg.contains("profiles"))
+        for (auto &p : cfg["profiles"])
+            require(profiles.insert(p["name"]).second, "duplicate profile");
     int sum = 0, slots = 0;
     for (int t = 0; t < 3; t++) {
         auto &m = cfg["models"][level(t)];
-        sum += cfg["routing"]["agent_target_per_mille"][level(t)].get<int>();
+        if (!modern(cfg) || cfg.contains("simulation"))
+            sum += cfg[modern(cfg) ? "simulation" : "routing"]["agent_target_per_mille"][level(t)]
+                       .get<int>();
+        if (modern(cfg)) {
+            require(m["max_input"] <= m["context_window"] && m["max_output"] <= m["context_window"],
+                    "model capacity");
+            auto &tok = m["tokenizer"];
+            if (tok["type"] == "model")
+                require(tok.contains("vocabulary_file"), "model tokenizer file");
+            if (tok["type"] == "external") {
+                string url = tok.at("endpoint");
+                std::smatch match;
+                require(std::regex_match(
+                            url, match,
+                            std::regex("(https?)://([a-zA-Z0-9.-]+)(:[0-9]{1,5})?(/[a-zA-Z0-9_./-]+)")),
+                        "tokenizer endpoint");
+                auto &hosts = cfg["billing"]["cloud_allowed_hosts"];
+                require(cfg["mode"] == "live" && m["provider"] != "cloud" &&
+                            std::find(hosts.begin(), hosts.end(), match[2].str()) != hosts.end(),
+                        "tokenizer must be trusted local service");
+#ifndef CPPHTTPLIB_OPENSSL_SUPPORT
+                require(match[1] == "http", "TLS unavailable");
+#endif
+            }
+        }
         slots += m["slots"].get<int>();
         if (m["provider"] == "mock") {
             require(!m.contains("endpoint") && !m.contains("credential_file"), "mock endpoint");
@@ -133,7 +174,8 @@ J config(const string &path) {
         require(match[1] == "http", "TLS unavailable");
 #endif
     }
-    require(sum == 1000 && slots <= 128, "routing or slots");
+    require((sum == 1000 || (modern(cfg) && !cfg.contains("simulation"))) && slots <= 128,
+            "routing or slots");
     return cfg;
 }
 } // namespace rt

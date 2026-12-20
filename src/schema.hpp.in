@@ -1,2 +1,3 @@
 #pragma once
 constexpr auto config_schema=R"SCHEMA(@CONFIG_SCHEMA@)SCHEMA";
+constexpr auto legacy_schema=R"SCHEMA(@LEGACY_SCHEMA@)SCHEMA";
